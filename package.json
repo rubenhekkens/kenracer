@@ -6,7 +6,8 @@
     "dev": "vite --port 5184 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
-    "build-data": "node scripts/build-data.mjs"
+    "build-data": "node scripts/build-data.mjs",
+    "deploy": "sh scripts/deploy.sh"
   },
   "keywords": [],
   "author": "",
