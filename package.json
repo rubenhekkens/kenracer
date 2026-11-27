@@ -1,0 +1,26 @@
+{
+  "name": "kenracer",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite --port 5184 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build-data": "node scripts/build-data.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "earcut": "^3.2.4",
+    "geotiff": "^3.0.5",
+    "proj4": "^2.23.0",
+    "sharp": "^0.35.5",
+    "vite": "^8.4.0"
+  },
+  "private": true
+}
