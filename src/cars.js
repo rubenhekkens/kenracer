@@ -12,7 +12,7 @@ export const CARS = [
     hood: 1.15, ws: 0.9, rear: 0.85, trunk: 0.72, belt: 0.93, hoodH: 0.82, gc: 0.14, wr: 0.33, mass: 1500, kw: 185, cd: 0.36, grip: 1.07 },
   { no: '04', id: 'mini', file: '04_mini.glb', name: 'Mini (classic)', note: 'Tiny, featherweight, go-kart steering', target: 150, color: 0xf2f1ea, L: 3.05, W: 1.41, H: 1.35, wb: 2.04,
     hood: 0.62, ws: 0.36, rear: 0.3, trunk: 0.24, belt: 0.82, hoodH: 0.74, gc: 0.13, wr: 0.25, roundLights: true, chrome: true, mass: 660, kw: 46, cd: 0.42, grip: 1.02 },
-  { no: '05', id: 'nemo', file: '05_nemo.glb', name: 'Citroën Nemo', note: 'Small van: tall, slow, tips into corners', target: 155, color: 0xf0f0ec, L: 3.86, W: 1.72, H: 1.72, wb: 2.51,
+  { no: '05', id: 'nemo', file: '05_nemo.glb', patches: [{ y: 0.85, z: 0, w: 0.66, h: 0.21 }] /* covers a second number plate in the export */, name: 'Citroën Nemo', note: 'Small van: tall, slow, tips into corners', target: 155, color: 0xf0f0ec, L: 3.86, W: 1.72, H: 1.72, wb: 2.51,
     hood: 0.62, ws: 0.62, rear: 0.06, trunk: 0.02, belt: 1.04, hoodH: 0.96, gc: 0.16, wr: 0.3, van: true, tallTail: true, blackBumpers: true, mass: 1160, kw: 55, cd: 0.62, grip: 0.9 },
   { no: '06', id: 'def110', file: '06_defender.glb', name: 'Land Rover Defender 110', note: 'Slow on tarmac, shrugs off grass and ditches', target: 150, color: 0x4d7257, roof: 0xe9e7df, L: 4.6, W: 1.79, H: 2.03, wb: 2.79,
     hood: 1.08, ws: 0.14, rear: 0.03, trunk: 0.02, belt: 1.22, hoodH: 1.17, gc: 0.3, wr: 0.4, boxy: true, roundLights: true, tallTail: true, blackBumpers: true, spare: true,

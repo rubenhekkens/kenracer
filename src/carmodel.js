@@ -49,16 +49,45 @@ export async function loadCarModel(spec) {
   const map = src.material.map ?? null; if (map) map.anisotropy = 8;
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.38, metalness: 0.25, envMapIntensity: 1.3 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 0.95, side: THREE.DoubleSide });
+  const tyreMat = new THREE.MeshStandardMaterial({ color: 0x111213, roughness: 0.88, side: THREE.DoubleSide });
   // keep the axle midpoint where the physics expects it
   const lf = spec.wb * 0.46, shift = (lf - (spec.wb - lf)) / 2 - (xf + xr) / 2;
   const car = new THREE.Group(), body = new THREE.Group(); car.add(body);
   const bodyMesh = new THREE.Mesh(subset(bodyIdx), mat); bodyMesh.position.x = shift; body.add(bodyMesh);
+  // cover-up panels for flaws in an export (e.g. a duplicated number plate): a flat patch in the surrounding body colour,
+  // laid just over the rear surface. spec.patches: [{ y, z, w, h }] in metres (height, sideways offset, width, height).
+  for (const pt of spec.patches ?? []) {
+    let xr = Infinity, cx = Infinity, ci = -1;
+    for (const i of bodyIdx) {
+      const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (x > 0) continue;
+      if (Math.abs(z - pt.z) < pt.w / 2 && Math.abs(y - pt.y) < pt.h / 2 && x < xr) xr = x;
+      if (Math.abs(z - pt.z) < 0.2 && y > pt.y + pt.h / 2 + 0.03 && y < pt.y + pt.h / 2 + 0.11 && x < cx) { cx = x; ci = i; }
+    }
+    if (xr === Infinity) continue;
+    const col = new THREE.Color(0xdcdcd8);
+    if (map?.image && UV && ci >= 0) { // take the paint colour from the texture just above the patch
+      const cv = document.createElement('canvas'); cv.width = cv.height = 8; const ctx = cv.getContext('2d', { willReadFrequently: true }), im = map.image;
+      ctx.drawImage(im, THREE.MathUtils.clamp(UV.getX(ci) * im.width - 4, 0, im.width - 8), THREE.MathUtils.clamp((map.flipY ? 1 - UV.getY(ci) : UV.getY(ci)) * im.height - 4, 0, im.height - 8), 8, 8, 0, 0, 8, 8);
+      const d = ctx.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0; for (let k = 0; k < d.length; k += 4) { r += d[k]; g += d[k + 1]; b += d[k + 2]; }
+      col.setRGB(r / 64 / 255, g / 64 / 255, b / 64 / 255, THREE.SRGBColorSpace);
+    }
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(pt.w, pt.h), new THREE.MeshStandardMaterial({ color: col, roughness: 0.38, metalness: 0.25, envMapIntensity: 1.3 }));
+    pm.rotation.y = -Math.PI / 2; pm.position.set(xr - 0.006 + shift, pt.y, pt.z); body.add(pm);
+  }
   const wheels = [];
   for (const w of wheelsDef) {
     if (w.idx.length < 30) continue; // nothing usable found for this wheel: it stays part of the body
-    let cz = 0; for (const i of w.idx) cz += pos[i * 3 + 2]; cz /= w.idx.length;
+    // The cut-out wheel is only a loose shell of outer faces. Keep just its rim face (the textured wheel design) and
+    // put it on a solid generated tyre with a dished hub behind it, so the wheel is closed from every angle.
+    const zs = w.idx.map(i => pos[i * 3 + 2] * w.side).sort((p, q) => p - q), zOut = zs[Math.floor(zs.length * 0.985)];
+    const width = THREE.MathUtils.clamp(R * 0.62, 0.17, 0.32), dish = 0.13, cz = w.side * (zOut - width / 2);
+    const rimIdx = []; for (let t = 0; t < w.idx.length; t += 3) { const tri = [w.idx[t], w.idx[t + 1], w.idx[t + 2]];
+      if (tri.every(i => Math.hypot(pos[i * 3] - w.x, pos[i * 3 + 1] - R) < R * 0.78 && pos[i * 3 + 2] * w.side > zOut - dish + 0.01)) rimIdx.push(...tri); }
     const pivot = new THREE.Group(), spin = new THREE.Group(); pivot.position.set(w.x + shift, R, cz); pivot.add(spin);
-    spin.add(new THREE.Mesh(subset(w.idx, w.x, R, cz), mat));
+    const prof = [[0, -dish], [R * 0.78, -dish], [R * 0.78, -0.012], [R * 0.9, 0], [R * 0.985, -0.03], [R, -0.06], [R, -width + 0.06], [R * 0.985, -width + 0.03], [R * 0.9, -width], [0, -width]].map(p => new THREE.Vector2(p[0], p[1]));
+    const tyre = new THREE.LatheGeometry(prof, 32); tyre.rotateX(w.side * Math.PI / 2); tyre.translate(0, 0, w.side * width / 2);
+    spin.add(new THREE.Mesh(tyre, tyreMat));
+    if (rimIdx.length) spin.add(new THREE.Mesh(subset(rimIdx, w.x, R, cz), mat));
     // dark wheel-arch liner where the wheel was cut out of the body
     const liner = new THREE.Mesh(new THREE.CircleGeometry(R * 1.12, 20), dark); liner.position.set(w.x + shift, R, w.side * (zin + 0.01)); body.add(liner);
     car.add(pivot); wheels.push({ pivot, spin, front: w.x === xf });

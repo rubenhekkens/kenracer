@@ -352,7 +352,7 @@ function tick(dt) {
   if (stuckT > 2.5) { flash('Stuck? Press R', 900, '#ffd54a'); stuckT = 1.5; }
 }
 window.__game = { car, heli, world, camera, scene, renderer, input, keys, parked, dogs, cows, sheep, progress, ITEMS, CARS, pad, get state() { return state; }, get mode() { return mode; }, get lap() { return lap; }, get lastLap() { return lastLap; }, get nextCp() { return nextCp; },
-  tick, resetToTrack, pickCar, select, startRace, openGarage, toggleHeli, updateCamera, unlockAll() { ITEMS.forEach(c => progress.unlock(c.id)); drawGrid(); showCar(); } }; // handy for debugging in the console
+  tick, resetToTrack, pickCar, select, startRace, openGarage, toggleHeli, updateCamera, unlockAll(save = false) { ITEMS.forEach(c => save ? progress.unlock(c.id) : progress.ids.add(c.id)); drawGrid(); showCar(); } }; // unlockAll() lasts until reload; unlockAll(true) is saved // handy for debugging in the console
 // adaptive resolution: drop to 1x pixels on slower GPUs
 let fpsFrames = 0, fpsTime = 0, lowRuns = 0;
 function adapt(dt) {
