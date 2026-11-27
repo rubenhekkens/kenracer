@@ -84,9 +84,23 @@ export function buildDetails(scene, mesh, W) {
   const bladeGeo = new THREE.BoxGeometry(0.98, 0.2, 0.025), cache = new Map();
   const texFor = (kind, text, make) => { const k = kind + text; if (!cache.has(k)) cache.set(k, make(text)); return cache.get(k); };
   // flat boards: house name board, number plates, garden figures
-  const boardTex = (kind, text) => kind === 'wood' ? canvasTex(1024, 116, (g, w, h) => {
-    g.fillStyle = '#4a3b2c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${i % 2 ? '20,14,8' : '110,90,66'},0.25)`; g.fillRect(0, Math.random() * h, w, 1 + Math.random() * 2); }
-    g.fillStyle = '#1b1612'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 74px Georgia, serif'; g.fillText(text.split('').join(' '), w / 2, h / 2 + 4, w - 40);
+  const boardTex = (kind, text) => kind === 'wood' ? canvasTex(1024, 140, (g, w, h) => {
+    // a weathered oak plank: warm base, wavy grain, a couple of knots, darker routed edge
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const base = g.createLinearGradient(0, 0, 0, h); base.addColorStop(0, '#9a6a36'); base.addColorStop(0.5, '#8a5a2b'); base.addColorStop(1, '#774a22'); g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) {
+      const y0 = rnd() * h, amp = 1 + rnd() * 4, len = 60 + rnd() * 200, ph = rnd() * 6.3, dark = rnd() < 0.6;
+      g.strokeStyle = dark ? `rgba(58,34,14,${0.12 + rnd() * 0.22})` : `rgba(214,168,108,${0.08 + rnd() * 0.14})`; g.lineWidth = 0.6 + rnd() * 1.6;
+      g.beginPath(); for (let x = -10; x <= w + 10; x += 12) { const y = y0 + Math.sin(x / len + ph) * amp + Math.sin(x / 37 + ph * 2) * 0.6; x < 0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
+    }
+    for (const [kx, ky, kr] of [[150, 42, 13], [820, 100, 10], [505, 22, 7]]) { for (let r = kr; r > 1; r -= 2.2) { g.strokeStyle = `rgba(52,29,11,${0.5 - r / kr * 0.35})`; g.lineWidth = 1.4; g.beginPath(); g.ellipse(kx, ky, r * 1.9, r, 0.1, 0, 6.3); g.stroke(); } g.fillStyle = 'rgba(40,22,9,.75)'; g.beginPath(); g.ellipse(kx, ky, 4, 2.4, 0.1, 0, 6.3); g.fill(); }
+    g.strokeStyle = 'rgba(40,23,10,.85)'; g.lineWidth = 9; g.strokeRect(4.5, 4.5, w - 9, h - 9); g.strokeStyle = 'rgba(222,178,120,.35)'; g.lineWidth = 2; g.strokeRect(11, 11, w - 22, h - 22);
+    for (const x of [26, w - 26]) { g.fillStyle = '#2a2622'; g.beginPath(); g.arc(x, h / 2, 6, 0, 6.3); g.fill(); g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(x - 1.5, h / 2 - 1.5, 2, 0, 6.3); g.fill(); } // screw heads
+    // letters: cream paint in a routed groove, so they stand out from a distance
+    const label = text.split('').join(' '); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 92px Georgia, "Times New Roman", serif'; g.letterSpacing = '6px';
+    g.fillStyle = 'rgba(30,16,6,.9)'; g.fillText(label, w / 2 + 3, h / 2 + 8, w - 110);
+    g.lineJoin = 'round'; g.strokeStyle = 'rgba(38,21,8,.95)'; g.lineWidth = 7; g.strokeText(label, w / 2, h / 2 + 4, w - 110);
+    g.fillStyle = '#f6ecd2'; g.fillText(label, w / 2, h / 2 + 4, w - 110);
   }) : kind === 'rabbit' ? canvasTex(512, 660, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.lineJoin = 'round';
     g.save(); g.translate(150, 300); g.rotate(-0.5); g.fillStyle = '#6d6f72'; g.fillRect(-9, -40, 18, 330); g.restore();           // sign post
@@ -104,8 +118,12 @@ export function buildDetails(scene, mesh, W) {
   for (const s of W.signs) {
     if (s.type !== 'board') continue;
     const mat = new THREE.MeshStandardMaterial({ map: texFor('bd' + s.kind, s.text, t => boardTex(s.kind, t)), roughness: 0.75, side: THREE.DoubleSide, alphaTest: s.kind === 'rabbit' ? 0.5 : 0 });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), mat);
-    m.position.set(s.x, s.y, s.z); m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(s.nx, s.nz); m.rotation.z = s.tilt || 0; m.castShadow = true; scene.add(m);
+    let m;
+    if (s.kind === 'wood') { // a real plank with thickness, a little larger than the surveyed size so it reads from the road
+      const edge = new THREE.MeshStandardMaterial({ color: 0x6b4420, roughness: 0.85 }); mat.roughness = 0.8;
+      m = new THREE.Mesh(new THREE.BoxGeometry(s.w * 1.25, s.h * 1.5, 0.05), [edge, edge, edge, edge, mat, edge]); m.receiveShadow = true;
+    } else m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), mat);
+    m.position.set(s.x + (s.kind === 'wood' ? s.nx * 0.02 : 0), s.y, s.z + (s.kind === 'wood' ? s.nz * 0.02 : 0)); m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(s.nx, s.nz); m.rotation.z = s.tilt || 0; m.castShadow = true; scene.add(m);
   }
   const boxes = W.signs.filter(s => s.type === 'mailbox');
   for (const s of W.signs) {
