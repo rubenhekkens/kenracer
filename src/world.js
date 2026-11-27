@@ -55,7 +55,7 @@ function withDetail(mat, detail, scale, { strength = 1, tint = null, tintAmount 
   return mat;
 }
 
-export async function buildWorld(scene, renderer, onProgress) {
+export async function buildWorld(scene, renderer, onProgress, { lowMem = false } = {}) {
   const [manifest, geomBuf] = await Promise.all([
     fetch('data/world.json').then(r => r.json()),
     fetch('data/geom.bin').then(r => r.arrayBuffer()),
@@ -108,7 +108,7 @@ export async function buildWorld(scene, renderer, onProgress) {
 
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.3);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.set(lowMem ? 2048 : 4096, lowMem ? 2048 : 4096);
   const sc = sun.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 1; sc.far = 600;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
   scene.add(sun, sun.target);
@@ -118,7 +118,11 @@ export async function buildWorld(scene, renderer, onProgress) {
   const loader = new THREE.TextureLoader();
   const orthoTex = {};
   let loaded = 0;
-  const loadTex = url => loader.loadAsync(url).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; onProgress(0.1 + 0.7 * (++loaded / 17)); return t; });
+  const loadTex = url => loader.loadAsync(url).then(t => {
+    if (lowMem && t.image.width > 1024) { // phones: quarter the aerial-photo memory
+      const cv = document.createElement('canvas'); cv.width = cv.height = 1024; cv.getContext('2d').drawImage(t.image, 0, 0, 1024, 1024); t.dispose(); t = new THREE.CanvasTexture(cv);
+    }
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; onProgress(0.1 + 0.7 * (++loaded / 17)); return t; });
   const jobs = [];
   for (let i = 0; i < W.tiles; i++) for (let j = 0; j < W.tiles; j++) jobs.push(loadTex(`data/ortho/t_${i}_${j}.jpg`).then(t => { orthoTex[`${i}_${j}`] = t; }));
   let farTex; jobs.push(loadTex('data/ortho/far.jpg').then(t => { farTex = t; }));

@@ -8,7 +8,9 @@ import { buildDogs, buildCows, buildSheep } from './animals.js';
 
 const $ = id => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const isTouch = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch'); // add ?touch to the address to force the on-screen controls
+if (isTouch) document.body.classList.add('touch');
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.25 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.7;
@@ -17,7 +19,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 26000);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-const world = await buildWorld(scene, renderer, p => { $('bar').firstElementChild.style.width = `${Math.round(p * 100)}%`; });
+const world = await buildWorld(scene, renderer, p => { $('bar').firstElementChild.style.width = `${Math.round(p * 100)}%`; }, { lowMem: isTouch });
 const { track } = world, NT = track.length, W = world.manifest;
 const headingAt = i => { const a = track[(i - 1 + NT) % NT], b = track[(i + 2) % NT]; return Math.atan2(b.y - a.y, b.x - a.x); };
 // positions surveyed on the 6 cm aerial crops (pixel -> world), same convention as scripts/build-data.mjs
@@ -27,10 +29,35 @@ const A5 = (px, py) => rd(189403.5 + (px - 750) * 0.06, 363837 - (py - 750) * 0.
 const M16 = (px, py) => rd(189313.3 + (px - 750) * 0.06, 363317.2 - (py - 750) * 0.06);
 
 // ---------------------------------------------------------------- progress (what has been unlocked)
+// Each player has a saved profile in this browser: unlocked cars, best laps and the last car used.
+const players = JSON.parse(localStorage.getItem('kenracer.players') ?? '{}');
+const savePlayers = () => localStorage.setItem('kenracer.players', JSON.stringify(players));
+function askName() {
+  return new Promise(resolve => {
+    const box = $('who'), inp = $('whoName'), names = Object.keys(players);
+    $('loading').style.display = 'none'; box.style.display = 'flex';
+    $('whoList').innerHTML = names.length ? '<span>or continue as</span>' + names.map(n => `<button data-n="${n.replace(/"/g, '&quot;')}">${n.replace(/</g, '&lt;')} · ${new Set(['p206', ...(players[n].unlocked ?? [])]).size} unlocked</button>`).join('') : '';
+    const done = n => { n = n.trim().slice(0, 16); if (!n) { inp.focus(); return; } box.style.display = 'none'; resolve(n); };
+    $('whoGo').onclick = () => done(inp.value); inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value); };
+    $('whoList').onclick = e => { const b = e.target.closest('button'); if (b) done(b.dataset.n); };
+    if (!isTouch) inp.focus();
+  });
+}
+let playerName = localStorage.getItem('kenracer.player');
+if (!playerName || !players[playerName]) playerName = await askName();
+if (!players[playerName]) {
+  players[playerName] = { unlocked: [], best: {}, car: null };
+  if (Object.keys(players).length === 1) { // first player on this device: carry over progress saved before names existed
+    const me0 = players[playerName]; me0.unlocked = JSON.parse(localStorage.getItem('kenracer.unlocked') ?? '[]'); me0.car = localStorage.getItem('kenracer.car');
+    for (const c of CARS) { const b = parseFloat(localStorage.getItem(`kenracer.best.${c.id}`) ?? ''); if (b) me0.best[c.id] = b; }
+  }
+}
+localStorage.setItem('kenracer.player', playerName); savePlayers();
+const me = players[playerName];
 const progress = {
-  ids: new Set(['p206', ...JSON.parse(localStorage.getItem('kenracer.unlocked') ?? '[]')]),
+  ids: new Set(['p206', ...(me.unlocked ?? [])]),
   has(id) { return this.ids.has(id); },
-  unlock(id) { if (this.ids.has(id)) return false; this.ids.add(id); localStorage.setItem('kenracer.unlocked', JSON.stringify([...this.ids])); return true; },
+  unlock(id) { if (this.ids.has(id)) return false; this.ids.add(id); me.unlocked = [...this.ids]; savePlayers(); return true; },
 };
 const fmt = t => t == null ? '—' : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`;
 const fmtS = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
@@ -42,7 +69,7 @@ function award(item) {
 }
 
 // ---------------------------------------------------------------- vehicles
-const saved = CARS.find(c => c.id === localStorage.getItem('kenracer.car'));
+const saved = CARS.find(c => c.id === me.car);
 const car = new Car(world.surfaceAt, saved && progress.has(saved.id) ? saved : CARS[0]); car.depthAt = world.depthAt; scene.add(car.mesh);
 // helicopter on the lawn behind Mennesweg 16
 const pad = M16(1235, 640), heli = new Heli(pad.x, pad.z, -0.6); scene.add(heli.mesh);
@@ -80,6 +107,7 @@ const refreshObstacles = () => { car.obstacles = [...cows.obstacles, ...sheep.ob
 // ---------------------------------------------------------------- input
 const keys = new Set();
 addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (state === 'select') { if (!e.repeat) { if (e.code === 'ArrowLeft' || e.code === 'KeyA') pickCar(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') pickCar(1); if (e.code === 'Enter' || e.code === 'Space') startRace(); } audio.start(); return; }
   if (!e.repeat) {
@@ -104,8 +132,7 @@ function readInput(dt) {
 
 // ---------------------------------------------------------------- race state
 let state = 'countdown', mode = 'car', countdown = 3.2, lapStart = 0, lapTime = 0, lap = 0, lastLap = null, raceClock = 0;
-const bestKey = () => `kenracer.best.${car.spec.id}`;
-let best = parseFloat(localStorage.getItem(bestKey()) ?? '') || null;
+let best = me.best[car.spec.id] ?? null;
 let trackIdx = 0, nextCp = 0, wrongWay = 0, camMode = 0, dist0 = 0;
 const cps = [...world.checkpoints.map(c => c.idx), 0]; // last "checkpoint" is the finish line
 const nextInLadder = () => { const n = CARS[CARS.indexOf(car.spec) + 1]; return car.spec.target && n && !n.secret ? n : null; };
@@ -140,7 +167,7 @@ function updateRace(dt) {
     if (nextCp === cps.length - 1) {
       if (lap > 0) {
         lastLap = raceClock - lapStart;
-        const isBest = !best || lastLap < best; if (isBest) { best = lastLap; localStorage.setItem(bestKey(), String(best)); }
+        const isBest = !best || lastLap < best; if (isBest) { best = lastLap; me.best[car.spec.id] = best; savePlayers(); }
         const next = nextInLadder();
         if (!(next && lastLap <= car.spec.target && award(next))) flash(isBest ? `BEST LAP ${fmt(lastLap)}` : fmt(lastLap), isBest ? 2600 : 2000, isBest ? '#ffd54a' : '#fff');
       }
@@ -158,19 +185,19 @@ function explore(dt) {
   if (state !== 'racing' || mode !== 'car') return;
   for (const p of parked) if (p.holder.visible && !progress.has(p.spec.id) && Math.hypot(car.x - p.x, car.z - p.z) < p.r + 2.4) award(p.spec);
   const dh = Math.hypot(car.x - heli.x, car.z - heli.z);
-  if (dh < 9) { if (!award(HELI) && (promptT -= dt) <= 0) { flash('Press F to fly', 1200, '#9fd8ff'); promptT = 2.5; } }
+  if (dh < 9) { if (!award(HELI) && (promptT -= dt) <= 0) { flash(isTouch ? 'Tap the helicopter button to fly' : 'Press F to fly', 1200, '#9fd8ff'); promptT = 2.5; } }
 }
 function toggleHeli() {
   if (state !== 'racing') return;
   if (mode === 'car') { if (Math.hypot(car.x - heli.x, car.z - heli.z) < 10) enterHeli(); }
-  else if (!heli.landed || heli.speed > 2) flash('Land first: hold Shift', 1500, '#9fd8ff');
+  else if (!heli.landed || heli.speed > 2) flash(isTouch ? 'Land first: hold ▼' : 'Land first: hold Shift', 1500, '#9fd8ff');
   else { // the car is waiting next to wherever you land
     const sx = heli.x - Math.sin(heli.yaw) * 5.5, sz = heli.z + Math.cos(heli.yaw) * 5.5, free = !car.solid(sx, sz);
     car.place(free ? sx : heli.x + Math.sin(heli.yaw) * 5.5, free ? sz : heli.z - Math.cos(heli.yaw) * 5.5, heli.yaw);
     mode = 'car'; trackIdx = nearestTrackIdx(true)[0]; nextCp = cps.length - 1; lap = 0; lapTime = 0; camHeading = car.h; flash('Back in the car', 1200);
   }
 }
-function enterHeli() { mode = 'heli'; camHeading = heli.yaw; keys.delete('Space'); flash('Space up · Shift down · F to get out', 3500, '#9fd8ff'); }
+function enterHeli() { mode = 'heli'; camHeading = heli.yaw; keys.delete('Space'); flash(isTouch ? '▲ up · ▼ down · land and tap the helicopter to get out' : 'Space up · Shift down · F to get out', 3500, '#9fd8ff'); }
 
 // ---------------------------------------------------------------- garage / collection screen
 let sel = Math.max(0, ITEMS.findIndex(c => c.id === car.spec.id));
@@ -193,7 +220,7 @@ async function makeThumb(item) {
 }
 const statBar = (label, v, text) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.round(Math.min(1, Math.max(0.04, v)) * 100)}%"></b></i><em>${text}</em></div>`;
 function drawGrid() {
-  $('gCount').textContent = `${ITEMS.filter(c => progress.has(c.id)).length} / ${ITEMS.length}`;
+  $('gCount').textContent = `${ITEMS.filter(c => progress.has(c.id)).length} / ${ITEMS.length}`; $('gWho').textContent = playerName;
   $('gGrid').innerHTML = ITEMS.map((c, i) => { const open = progress.has(c.id);
     return `<button class="tile${open ? '' : ' locked'}${i === sel ? ' on' : ''}" data-i="${i}">${open ? `<img data-id="${c.id}" alt="">` : '<b>?</b>'}<small>${c.no}</small></button>`; }).join('');
   for (const im of $('gGrid').querySelectorAll('img')) makeThumb(ITEMS.find(c => c.id === im.dataset.id)).then(u => { im.src = u; });
@@ -203,7 +230,7 @@ function showCar() {
   $('gName').textContent = open ? c.name : '???'; $('gNote').textContent = open ? c.note : unlockHint(c, fmtS);
   $('gStats').innerHTML = !open || c.heli ? '' : statBar('Power', c.kw / 230, `${Math.round(c.kw * 1.36)} hp`) + statBar('Weight', c.mass / 2600, `${c.mass} kg`) + statBar('Top speed', topSpeed(c) / 270, `${Math.round(topSpeed(c))} km/h`)
     + statBar('Grip', (c.grip - 0.8) / 0.3, c.grip.toFixed(2)) + statBar('Off-road', 1 - (c.offroadRoll ?? 1) + 0.12, c.offroadRoll ? (c.offroadRoll < 0.5 ? 'excellent' : 'good') : 'poor');
-  const b = parseFloat(localStorage.getItem(`kenracer.best.${c.id}`) ?? ''), next = CARS[CARS.indexOf(c) + 1];
+  const b = me.best[c.id], next = CARS[CARS.indexOf(c) + 1];
   $('gBest').textContent = !open || c.heli ? '' : (b ? `Best lap ${fmt(b)}` : 'No lap set yet') + (c.target && next && !next.secret ? ` · next car at ${fmtS(c.target)}${progress.has(next.id) ? ' ✓' : ''}` : '');
   $('gGo').textContent = c.heli ? 'FLY' : 'RACE'; $('gGo').disabled = !open; $('gGo').style.opacity = open ? 1 : 0.35;
   for (const t of $('gGrid').children) t.classList.toggle('on', +t.dataset.i === sel);
@@ -223,11 +250,12 @@ function startRace() {
   const c = ITEMS[sel]; if (!progress.has(c.id)) return;
   $('garage').style.display = 'none';
   if (c.heli) { state = 'racing'; lap = 0; lapTime = 0; nextCp = cps.length - 1; enterHeli(); return; }
-  localStorage.setItem('kenracer.car', car.spec.id); best = parseFloat(localStorage.getItem(bestKey()) ?? '') || null; lastLap = null;
+  me.car = car.spec.id; savePlayers(); best = me.best[car.spec.id] ?? null; lastLap = null;
   restart(); camHeading = car.h; updateCamera(0.016, true);
 }
 $('gGrid').onclick = e => { const t = e.target.closest('.tile'); if (t) select(+t.dataset.i); };
 $('gGo').onclick = () => { audio.start(); startRace(); };
+$('gSwitch').onclick = () => { localStorage.removeItem('kenracer.player'); location.reload(); };
 
 // ---------------------------------------------------------------- camera
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -334,7 +362,20 @@ function updateHud(dt) {
   const next = nextInLadder(); $('target').textContent = next ? (progress.has(next.id) ? `Target ${fmtS(car.spec.target)} ✓` : `Target ${fmtS(car.spec.target)} unlocks car ${next.no}`) : '';
   if ((roadTimer -= dt) <= 0) { roadTimer = 0.4; const n = flying && heli.y > 30 ? null : nearestRoad(flying ? heli.x : car.x, flying ? heli.z : car.z); $('road').textContent = n ?? ''; $('road').style.display = n ? '' : 'none'; }
   drawMap();
+  if (isTouch) { // on-screen controls follow what you are driving
+    $('touch').style.display = state === 'select' ? 'none' : 'block';
+    $('tDown').style.display = flying ? '' : 'none'; $('tUp').textContent = flying ? '▲' : 'P';
+    $('tHeli').style.display = flying || Math.hypot(car.x - heli.x, car.z - heli.z) < 10 ? '' : 'none'; $('tReset').style.display = flying ? 'none' : '';
+  }
 }
+// ---------------------------------------------------------------- touch controls: held buttons act as keys
+for (const [id, code] of [['tLeft', 'KeyA'], ['tRight', 'KeyD'], ['tGas', 'KeyW'], ['tBrake', 'KeyS'], ['tUp', 'Space'], ['tDown', 'ShiftLeft']]) {
+  const el = $(id), on = e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } keys.add(code); el.classList.add('on'); audio.start(); }, off = e => { e.preventDefault(); keys.delete(code); el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, off);
+}
+for (const [id, fn] of [['tCam', () => { camMode = (camMode + 1) % 3; }], ['tReset', () => { if (mode === 'car') resetToTrack(); }], ['tMenu', () => openGarage()], ['tHeli', () => toggleHeli()]])
+  $(id).addEventListener('pointerdown', e => { e.preventDefault(); audio.start(); if (state !== 'select') fn(); });
+addEventListener('contextmenu', e => { if (isTouch) e.preventDefault(); });
 
 // ---------------------------------------------------------------- main loop
 parked.forEach(p => { p.holder.visible = p.spec !== car.spec; }); refreshObstacles();

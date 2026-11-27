@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Kenracer – Aan het Broek, Heythuysen</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; color: #fff; font-family: "Segoe UI", system-ui, sans-serif; }
@@ -48,6 +48,33 @@
     .stat i { display: block; height: 5px; background: rgba(255,255,255,.14); border-radius: 3px; overflow: hidden; } .stat i b { display: block; height: 100%; background: #e8b23a; }
     #gDots { text-align: center; margin-top: 8px; } #gDots u { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.25); margin: 0 3px; } #gDots u.on { background: #fff; }
     #gBest { text-align: center; font-size: 12px; opacity: .7; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    #who { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0b0d10; z-index: 6; padding: 20px; text-align: center; }
+    #who h1 { font-weight: 300; letter-spacing: .12em; margin: 0; } #who p { margin: 0; opacity: .7; }
+    #who input { font: inherit; font-size: 20px; padding: 10px 14px; width: min(280px, 80vw); border-radius: 9px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; text-align: center; }
+    #who button { font: inherit; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 9px; padding: 9px 16px; cursor: pointer; }
+    #whoGo { background: #e8b23a !important; color: #15120a !important; font-weight: 700; letter-spacing: .1em; border-color: transparent !important; min-width: 160px; }
+    #whoList { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; max-width: 520px; } #whoList span { width: 100%; font-size: 12px; opacity: .55; margin-top: 8px; }
+    #who small { opacity: .45; max-width: 420px; font-size: 11.5px; }
+    #garage .hint button { font-size: 10.5px; letter-spacing: .08em; padding: 2px 8px; margin-left: 6px; }
+    #touch { position: fixed; inset: 0; display: none; pointer-events: none; z-index: 3; }
+    #touch button { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(20,24,28,.38); color: #fff; font: 700 22px "Segoe UI", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    #touch button.on { background: rgba(232,178,58,.6); }
+    #tLeft { left: max(16px, env(safe-area-inset-left)); bottom: 22px; width: 84px; height: 84px; } #tRight { left: calc(max(16px, env(safe-area-inset-left)) + 98px); bottom: 22px; width: 84px; height: 84px; }
+    #tGas { right: max(16px, env(safe-area-inset-right)); bottom: 22px; width: 92px; height: 92px; font-size: 15px !important; } #tBrake { right: calc(max(16px, env(safe-area-inset-right)) + 104px); bottom: 22px; width: 74px; height: 74px; font-size: 13px !important; }
+    #tUp { right: calc(max(16px, env(safe-area-inset-right)) + 14px); bottom: 128px; width: 58px; height: 58px; } #tDown { right: calc(max(16px, env(safe-area-inset-right)) + 90px); bottom: 112px; width: 58px; height: 58px; }
+    #touch .small { top: 10px; width: 44px; height: 44px; font-size: 17px; } #tMenu { left: calc(50% - 100px); } #tCam { left: calc(50% - 48px); } #tReset { left: calc(50% + 4px); } #tHeli { left: calc(50% + 56px); }
+    body.touch { touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+    body.touch #help, body.touch #credits { display: none; }
+    body.touch #speed { bottom: auto; top: 12px; right: 214px; } body.touch #speed b { font-size: 40px; } body.touch #gear { font-size: 15px; }
+    body.touch #road { bottom: 10px; font-size: 12px; } body.touch #msg { font-size: 30px; top: 30%; white-space: normal; text-align: center; width: 80vw; }
+    @media (max-height: 520px) {
+      #timing .big { font-size: 22px; } #timing .row { font-size: 11.5px; } #timing { left: 12px; top: 8px; }
+      #map { width: 110px; height: 140px; right: 10px; top: 8px; } body.touch #speed { right: 132px; top: 6px; }
+      #garage { padding-bottom: 6px; } #garage .panel { padding: 8px 12px 10px; max-height: 96vh; overflow: auto; } #gGrid { gap: 4px; margin: 6px 0; grid-template-columns: repeat(16, 1fr); }
+      #garage .cols { min-height: 0; gap: 10px; } #gStats { display: none; } #garage .cols { grid-template-columns: 1fr; } #garage .info h2 { font-size: 17px; } #gGo { margin-top: 6px; padding: 8px; }
+      #garage .tile b { font-size: 15px; } #garage .tile small { display: none; }
+    }
+    @media (max-width: 560px) { #gGrid { grid-template-columns: repeat(4, 1fr); } #garage .cols { grid-template-columns: 1fr; } #garage .panel { max-height: 92vh; overflow: auto; } #map { width: 110px; height: 140px; } body.touch #speed { right: 132px; } }
     #credits { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); font-size: 10.5px; opacity: .55; white-space: nowrap; }
   </style>
 </head>
@@ -63,11 +90,24 @@
     <div id="credits">Aerial: PDOK / Beeldmateriaal NL (CC-BY) · Buildings: 3DBAG (CC-BY) · BGT &amp; AHN (CC0) · Roads © OpenStreetMap</div>
   </div>
   <div id="garage"><div class="panel">
-    <div class="hint">COLLECTION · <span id="gCount"></span></div>
+    <div class="hint">COLLECTION · <span id="gCount"></span> · <span id="gWho"></span><button id="gSwitch">switch player</button></div>
     <div id="gGrid"></div>
     <div class="cols"><div class="info"><h2 id="gName"></h2><p id="gNote"></p><div id="gBest"></div></div><div id="gStats"></div></div>
     <button id="gGo">RACE</button>
   </div></div>
+  <div id="touch">
+    <button id="tLeft" aria-label="Steer left">◀</button><button id="tRight" aria-label="Steer right">▶</button>
+    <button id="tGas" aria-label="Accelerate">GAS</button><button id="tBrake" aria-label="Brake">BRAKE</button>
+    <button id="tUp" aria-label="Handbrake, or up in the helicopter">P</button><button id="tDown" aria-label="Down">▼</button>
+    <button id="tMenu" class="small" aria-label="Collection">☰</button><button id="tCam" class="small" aria-label="Camera">◉</button><button id="tReset" class="small" aria-label="Reset to track">↺</button><button id="tHeli" class="small" aria-label="Helicopter">✈</button>
+  </div>
+  <div id="who">
+    <h1>KENRACER</h1><p>Who is playing?</p>
+    <input id="whoName" maxlength="16" placeholder="Your name" autocomplete="off" />
+    <button id="whoGo">START</button>
+    <div id="whoList"></div>
+    <small>Your name and progress are saved in this browser on this device only.</small>
+  </div>
   <div id="loading"><h1>KENRACER</h1><p>Aan het Broek · Heythuysen</p><div id="bar"><i></i></div></div>
   <script type="module" src="./src/main.js"></script>
 </body>
