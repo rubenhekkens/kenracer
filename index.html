@@ -54,6 +54,7 @@
     #who button { font: inherit; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 9px; padding: 9px 16px; cursor: pointer; }
     #whoGo { background: #e8b23a !important; color: #15120a !important; font-weight: 700; letter-spacing: .1em; border-color: transparent !important; min-width: 160px; }
     #whoList { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; max-width: 520px; } #whoList span { width: 100%; font-size: 12px; opacity: .55; margin-top: 8px; }
+    #whoReset { font-size: 12px !important; opacity: .7; padding: 6px 12px !important; margin-top: 6px; }
     #who small { opacity: .45; max-width: 420px; font-size: 11.5px; }
     #garage .hint button { font-size: 10.5px; letter-spacing: .08em; padding: 2px 8px; margin-left: 6px; }
     #touch { position: fixed; inset: 0; display: none; pointer-events: none; z-index: 3; }
@@ -106,6 +107,7 @@
     <input id="whoName" maxlength="16" placeholder="Your name" autocomplete="off" />
     <button id="whoGo">START</button>
     <div id="whoList"></div>
+    <button id="whoReset" style="display:none">Reset game: delete all players</button>
     <small>Your name and progress are saved in this browser on this device only.</small>
   </div>
   <div id="loading"><h1>KENRACER</h1><p>Aan het Broek · Heythuysen</p><div id="bar"><i></i></div></div>

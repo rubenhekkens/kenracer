@@ -40,6 +40,9 @@ function askName() {
     const done = n => { n = n.trim().slice(0, 16); if (!n) { inp.focus(); return; } box.style.display = 'none'; resolve(n); };
     $('whoGo').onclick = () => done(inp.value); inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value); };
     $('whoList').onclick = e => { const b = e.target.closest('button'); if (b) done(b.dataset.n); };
+    // reset: wipes every saved player on this device (asks twice)
+    const rs = $('whoReset'); rs.style.display = names.length ? '' : 'none';
+    rs.onclick = () => { if (rs.dataset.sure) { Object.keys(localStorage).filter(k => k.startsWith('kenracer.')).forEach(k => localStorage.removeItem(k)); location.reload(); } else { rs.dataset.sure = '1'; rs.textContent = 'Tap again to delete all players and progress'; rs.style.opacity = 1; } };
     if (!isTouch) inp.focus();
   });
 }
