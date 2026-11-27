@@ -595,6 +595,7 @@ const signs = [], garageInfo = [];
   };
   const roadDist = (x, y, nx, ny, max) => { for (let t = 0.5; t <= max; t += 0.5) if (isRoadPx(x + nx * t, y + ny * t)) return t; return 1e6; };
   const hash = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
+  const THREE_clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const classAt = (x, y) => { if (!inWorld(x, y)) return { m: 5, c: 0 }; const i = maskIdx(x, y); return { m: mask[i], c: cover[i] }; };
   const STONE = [0.62, 0.6, 0.56], ZINC = [0.4, 0.42, 0.44], WOOD = [0.4, 0.31, 0.22], GREEN = [0.09, 0.15, 0.11];
 
@@ -766,6 +767,24 @@ const signs = [], garageInfo = [];
       const sb = [A5([200, 1270]), A5([770, 1160]), A5([1140, 1085])]; wireSeg(sb[0], sb[1]); wireSeg(sb[1], sb[2]);
       hedgeLine([A5([0, 300]), A5([870, 212])], 2.2, 1.5);
       push('street', A5([905, 338]), { blades: [{ text: '5', dx: -0.99, dz: 0.1 }] });
+    }
+    // Christmas-tree plantation north of Mennesweg 16 (traced from the aerial photo): spruces in rows, younger on the
+    // road side and taller towards the back, inside a post-and-wire fence.
+    {
+      const plot = [[189284.5, 363371], [189359, 363387.5], [189366.5, 363335], [189290, 363334]];
+      const inPlot = (x, y) => pointInPoly(x, y, plot);
+      for (let k = trees.length - 5; k >= 0; k -= 5) { const x = trees[k] + CENTER[0], y = CENTER[1] - trees[k + 1]; if (inPlot(x, y)) trees.splice(k, 5); } // replace what lidar found here
+      for (let y = 363330; y < 363392; y += 0.5) for (let x = 189280; x < 189370; x += 0.5) if (inPlot(x, y) && mask[maskIdx(x, y)] === SURF.tree) mask[maskIdx(x, y)] = 0;
+      const rl = Math.hypot(0.19, 1), rx = 0.19 / rl, ry = -1 / rl, px = -ry, py = rx; let planted = 0; // rows run parallel to the road
+      for (let u = -60; u <= 100; u += 2.0) for (let v = -80; v <= 80; v += 1.8) {
+        const j1 = hash(u * 7.3, v * 3.1) - 0.5, j2 = hash(u * 2.9, v * 5.7) - 0.5, x = 189325 + px * u + rx * v + j1 * 0.35, y = 363360 + py * u + ry * v + j2 * 0.35;
+        if (!inPlot(x, y) || !pointInPoly(x + 1.2, y, plot) || !pointInPoly(x - 1.2, y, plot) || !pointInPoly(x, y + 1.2, plot) || !pointInPoly(x, y - 1.2, plot)) continue;
+        const back = THREE_clamp((x - 189300) / 45, 0, 1), gapChance = 0.06 + back * 0.12; if (hash(u * 1.7 + 3, v * 9.1) < gapChance) continue;
+        const h = 2.3 + back * 2.2 + hash(u * 4.1, v * 6.3) * 1.5;
+        addTree(x, y, h, h * 0.27, 2, false); planted++;
+      }
+      for (let i = 0; i < 4; i++) wireSeg(plot[i], plot[(i + 1) % 4]);
+      console.log('   Christmas-tree field: ' + planted + ' spruces');
     }
     // Mennesweg 16: open frontage with the oval drive; hedge along the southern boundary
     hedgeLine([M16([590, 1095]), M16([640, 1172])], 1.2, 0.8); hedgeLine([M16([640, 1172]), M16([1300, 872])], 1.8, 0.9);
